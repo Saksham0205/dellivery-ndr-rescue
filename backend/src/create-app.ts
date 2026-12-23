@@ -18,7 +18,10 @@ export async function createApp(): Promise<NestExpressApplication> {
   });
   app.useGlobalPipes(new ValidationPipe({
     transform: true,
-    exceptionFactory: (errors) => new BadRequestException(Object.values(errors[0]?.constraints ?? {})[0] ?? 'Bad request'),
+    exceptionFactory: ([first]) => {
+      const problems = first?.constraints ?? {};
+      return new BadRequestException(problems.isString ?? Object.values(problems)[0] ?? 'Bad request');
+    },
   }));
   app.useGlobalFilters(new ErrorsFilter());
   app.enableShutdownHooks();

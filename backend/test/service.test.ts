@@ -129,6 +129,7 @@ test('unserviceable pincode is refused before any address is written', async () 
 test('bad input gets clear errors', async () => {
   assert.equal((await call('POST', '/api/eval/conversations', { awb: 'NOPE', tms_api_key: 'grader-key' })).status, 404);
   assert.equal((await call('POST', '/api/eval/conversations', {})).status, 400);
+  assert.deepEqual((await call('POST', '/api/eval/conversations/none/messages', { text: 5 })).body, { error: 'text must be a string' });
   assert.equal((await call('POST', '/api/eval/conversations/none/messages', { text: 'hi' })).status, 404);
   assert.equal((await call('GET', '/api/ops/metrics', undefined, { cookie: '' })).status, 401);
   assert.equal((await call('POST', '/api/tick')).status, 401);
