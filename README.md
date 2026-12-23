@@ -38,7 +38,7 @@ Run these in `backend/`:
 
 | Command | What it does |
 |---|---|
-| `npm test` | 152 tests: hard conversations, safety, and end-to-end runs against a TMS that fails on purpose |
+| `npm test` | 153 tests: hard conversations, safety, and end-to-end runs against a TMS that fails on purpose |
 | `npm run test:pg` | The end-to-end tests again, through the `pg` driver used in production |
 | `npm run eval` | Scores the agent on the 300 sample conversations and prints ₹ per rescued shipment |
 | `npm run smoke -- <url>` | Plays the automated grader against a running app and the real TMS sandbox |

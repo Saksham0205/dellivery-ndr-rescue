@@ -126,6 +126,14 @@ test('unserviceable pincode is refused before any address is written', async () 
   assert.deepEqual(tms.ship('AD').address, { line1: 'Flat 9, Shanti Apartments', landmark: 'SBI ATM', city: 'Mumbai', pincode: '400021' });
 });
 
+test('a TMS key saved under another APP_SECRET is replaced, not kept', async () => {
+  tms.add('SECRET1');
+  await start('SECRET1');
+  await db.query(`update tenants set key_enc = 'written-with-another-secret'`);
+  tms.add('SECRET2');
+  assert.ok((await start('SECRET2')).conversation_id);
+});
+
 test('bad input gets clear errors', async () => {
   assert.equal((await call('POST', '/api/eval/conversations', { awb: 'NOPE', tms_api_key: 'grader-key' })).status, 404);
   assert.equal((await call('POST', '/api/eval/conversations', {})).status, 400);

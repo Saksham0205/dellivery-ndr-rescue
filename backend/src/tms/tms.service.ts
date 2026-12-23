@@ -11,7 +11,8 @@ export class TmsService {
 
   async registerTenant(apiKey: string): Promise<string> {
     const id = hash(apiKey);
-    await this.db.query('insert into tenants (id, key_enc) values ($1,$2) on conflict (id) do nothing', [id, encrypt(apiKey)]);
+    // Overwriting lets a server with a new APP_SECRET read the key again.
+    await this.db.query('insert into tenants (id, key_enc) values ($1,$2) on conflict (id) do update set key_enc = excluded.key_enc', [id, encrypt(apiKey)]);
     return id;
   }
 
