@@ -36,6 +36,7 @@ export class ConversationsService {
     ]);
     if (!ndr) throw new NotFoundException('No NDR for this shipment');
     if (!known) await this.shipments.save(tenant, ndr);
+    await this.shipments.load({ tenant, awb }); // refuses if the data was deleted
 
     const id = newId('conv');
     const preferred = languages.find((lang) => lang === ndr.customer?.preferred_language) as Lang | undefined;

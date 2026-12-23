@@ -19,7 +19,7 @@ export function DetailsPanel({ ndr, lang }: { ndr: Ndr; lang?: Lang }) {
       <h3>Failed delivery</h3>
       <Facts rows={[
         ['Reason', REASONS[ndr.reason_code]], ['Courier said', ndr.courier_remark], ['Attempt', ndr.attempt_no], ['Failed at', dateTime(ndr.attempted_at)],
-        ['Item', ndr.items?.[0]?.name], ['Payment', `₹${ndr.cod_amount} ${ndr.payment_mode}`], ['Address', `${ndr.address.line1}, ${ndr.address.city}, ${ndr.address.pincode}`],
+        ['Item', ndr.items?.[0]?.name], ['Payment', `₹${ndr.cod_amount} ${ndr.payment_mode}`], ['Address', [ndr.address.line1, ndr.address.city, ndr.address.pincode].filter(Boolean).join(', ') || 'Deleted after the retention period'],
         ['Phone', ndr.customer.phone], ['Language', lang && LANGS[lang]],
       ]} />
       <h3>Live TMS record</h3>

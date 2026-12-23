@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { GoneException, Injectable } from '@nestjs/common';
 import type { Ndr } from '../agent/types.js';
 import { hash } from '../common/secrets.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -15,20 +15,22 @@ export class ShipmentsService {
       `insert into ndrs (tenant, awb, ndr_id, brand, reason_code, status, attempted_at, data)
        values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
        on conflict (tenant, awb) do update set data=excluded.data, status=excluded.status, attempted_at=excluded.attempted_at
+         where ndrs.erased_at is null -- the TMS may still list it; do not collect the data again
        returning (xmax = 0) as created`,
       [tenant, ndr.awb, ndr.ndr_id, ndr.brand, ndr.reason_code, ndr.status || 'open', ndr.attempted_at, JSON.stringify(ndr)],
     );
-    if (row.created) {
+    if (row?.created) {
       await this.db.addEvent({
         tenant, awb: ndr.awb, type: 'ndr.received', actor: 'tms',
         detail: { reason: ndr.reason_code, remark: ndr.courier_remark, attempt: ndr.attempt_no },
       });
     }
-    return row.created;
+    return Boolean(row?.created);
   }
 
   async load(conv: { tenant: string; awb: string }): Promise<Ndr> {
-    const row = await this.db.one<{ data: Ndr }>('select data from ndrs where tenant=$1 and awb=$2', [conv.tenant, conv.awb]);
+    const row = await this.db.one<{ data: Ndr; erased_at: Date | null }>('select data, erased_at from ndrs where tenant=$1 and awb=$2', [conv.tenant, conv.awb]);
+    if (row!.erased_at) throw new GoneException("This customer's data has been deleted");
     return row!.data;
   }
 

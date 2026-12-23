@@ -222,3 +222,54 @@ test('the limiter never allows more than the budget in any 60 seconds, even in p
   assert.ok(Math.min(...waits.filter(Boolean)) > 59_000);
   assert.equal(await limiter.takeSlot('k', 28, now + 60_001), 0);
 });
+
+test('wrong passwords lock that address, not the desk, even when sent all at once', async () => {
+  const attempt = (password: string, from: string) => call('POST', '/api/login', { user: 'ops', password }, { 'x-forwarded-for': `${from}, 10.0.0.1` });
+  const guesses = await Promise.all(Array.from({ length: 12 }, () => attempt('guess', '203.0.113.9')));
+  assert.equal(guesses.filter((r) => r.status === 401).length, 5);
+  assert.equal(guesses.filter((r) => r.status === 429).length, 7);
+  const locked = await attempt('pw', '203.0.113.9');
+  assert.equal(locked.status, 429, 'the right password does not end the lock');
+  assert.match(locked.body.error, /Try again in 1[45] minutes/);
+  assert.equal((await attempt('pw', '198.51.100.7')).status, 200, 'others can still sign in');
+  await db.query(`update sign_in_failures set times = array(select t - 16 * 60000 from unnest(times) t)`);
+  assert.equal((await attempt('pw', '203.0.113.9')).status, 200);
+  const spread = await Promise.all(Array.from({ length: 60 }, (_, i) => attempt('guess', `192.0.2.${i + 10}`)));
+  assert.equal(spread.filter((r) => r.status === 401).length, 50);
+  assert.equal((await attempt('guess', '192.0.2.1')).status, 429, 'changing address does not get past the overall limit');
+  await db.query('delete from sign_in_failures');
+});
+
+test('personal data is deleted after the retention period; metrics and STOP are kept', async () => {
+  const address = { line1: '77 Secret Street', city: 'Pune', pincode: '411001' };
+  const person = (name: string, phone: string) => ({ customer: { name, phone, preferred_language: 'en' }, address, attempted_at: new Date(Date.now() - 48 * 3_600_000).toISOString() });
+  tms.add('OLD', person('Zoya Private', '9811111111'));
+  tms.add('QUIET', person('Yash Private', '9822222222'));
+  tms.add('RECENT', person('Xena Private', '9833333333'));
+  await login();
+  for (const awb of ['OLD', 'QUIET', 'RECENT']) await call('POST', '/api/webhooks/tms?token=hook', { awb });
+  const { id } = (await call('POST', '/api/ops/shipments/OLD/start')).body;
+  await call('POST', '/api/ops/shipments/RECENT/start');
+  const { token } = (await db.one('select token from conversations where id=$1', [id]))!;
+  assert.equal((await call('POST', `/api/chat/${token}`, { text: 'STOP' })).status, 200);
+  await db.query(`update ndrs set created_at = now() - interval '91 days' where awb in ('OLD','QUIET','RECENT')`);
+  await db.query(`update conversations set updated_at = now() - interval '91 days' where id=$1`, [id]);
+
+  assert.equal((await tick()).body.erased, 2);
+  const left = async (awb: string) => JSON.stringify([
+    await db.query('select * from ndrs where awb=$1', [awb]), await db.query('select * from conversations where awb=$1', [awb]),
+    await db.query('select * from events where awb=$1', [awb]), await db.query('select * from writes where awb=$1', [awb])]);
+  for (const awb of ['OLD', 'QUIET']) assert.doesNotMatch(await left(awb), /Private|98[12]{8}|Secret|411001|STOP/);
+  assert.match(await left('RECENT'), /Xena Private/, 'a recent chat keeps its data');
+  assert.equal((await call('GET', `/api/chat/${token}`)).status, 404, 'the old chat link is dead');
+  assert.deepEqual(await db.one('select status, outcome from conversations where id=$1', [id]), { status: 'opted_out', outcome: 'opt_out' });
+
+  await call('POST', '/api/webhooks/tms?token=hook', { awb: 'OLD' });
+  assert.doesNotMatch(await left('OLD'), /Private/, 'the TMS still lists it, but it is not collected again');
+  assert.equal((await call('POST', '/api/ops/shipments/OLD/start')).status, 410);
+  assert.equal((await call('GET', '/api/ops/shipments/OLD')).status, 200, 'the console still opens it');
+  tms.add('AGAIN', person('Zoya Private', '9811111111'));
+  await call('POST', '/api/webhooks/tms?token=hook', { awb: 'AGAIN' });
+  await call('POST', '/api/ops/shipments/AGAIN/start');
+  assert.equal((await db.one(`select status from conversations where awb='AGAIN'`))!.status, 'opted_out', 'STOP outlives the data');
+});

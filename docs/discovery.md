@@ -77,4 +77,5 @@ About 18% of COD shipments fail the first attempt. A 40-person desk phones custo
 1. Does STOP cover this shipment, or every brand the customer buys from? *Assumed: every shipment to that phone number.*
 2. After an address fix, may we book the slot straight away? *Assumed: yes, once the customer confirms.*
 3. What hours may we message? *Assumed: 9 am to 9 pm IST.*
-4. Can the TMS send us delivery results? Without them, re-attempt success is unmeasurable.
+4. How long may we keep names, addresses and chats? *Assumed: 90 days after the last activity.*
+5. Can the TMS send us delivery results? Without them, re-attempt success is unmeasurable.

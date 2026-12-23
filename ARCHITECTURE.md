@@ -64,6 +64,7 @@ flowchart LR
 | `writes` | Every TMS change with its key, attempts and result |
 | `opt_outs` | Hashed phone numbers that said STOP |
 | `rate_limits` | Recent TMS calls per key, shared by all server instances |
+| `sign_in_failures` | Recent wrong passwords, by hashed address |
 | `kv` | Sync page and job lease |
 
 ## Code map
@@ -106,8 +107,8 @@ flowchart LR
 
 ## Known limits
 
-- One shared console login, with no lockout after wrong passwords. Real use needs a login per person.
-- Messages and addresses are stored unmasked in the database, because the desk needs them. There is no automatic deletion yet. Logs and model prompts are masked.
+- One shared console login. Five wrong passwords in 15 minutes lock that visitor out, and 50 in total pause all sign-ins, because an address can be faked by calling the API directly. People already signed in are not affected. Real use needs a login per person.
+- Messages and addresses are stored unmasked in the database, because the desk needs them. After 90 days without activity they are deleted (`RETENTION_DAYS`), which leaves only what the metrics need and the hashed STOP list. The 90 days are our assumption; Dellivery's legal team should set it. The TMS keeps its own copy. Logs and model prompts are masked.
 - Anyone with a chat link can read that chat. The link holds a long random token.
 - Masking uses patterns, so an unusual name or address could slip through to the model.
 - Claude Opus 5.6 needs 30-day data retention. Check this with Dellivery before turning the model on.

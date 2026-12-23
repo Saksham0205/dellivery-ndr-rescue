@@ -1,10 +1,12 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { SignInLimitService } from '../auth/sign-in-limit.service.js';
 import { log, messageOf } from '../common/log.js';
 import { istHour } from '../common/time.js';
 import { config } from '../config/config.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { FollowUpService } from '../conversations/follow-up.service.js';
+import { RetentionService } from '../conversations/retention.service.js';
 import { ShipmentsService } from '../conversations/shipments.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Ndr } from '../agent/types.js';
@@ -16,7 +18,7 @@ export type TickReport = Record<string, number | string>;
 
 /**
  * Background work: finish delayed TMS writes, remind once, hand silent customers
- * to the desk, pull new NDRs, open chats. Runs on a timer, every minute unless
+ * to the desk, pull new NDRs, open chats, delete old personal data. Runs on a timer, every minute unless
  * JOB_INTERVAL_SECONDS says otherwise, or from a call to /api/tick; a lease in the database stops two runs overlapping.
  */
 @Injectable()
@@ -27,6 +29,8 @@ export class JobsService implements OnApplicationBootstrap {
     private readonly shipments: ShipmentsService,
     private readonly conversations: ConversationsService,
     private readonly followUps: FollowUpService,
+    private readonly retention: RetentionService,
+    private readonly signIns: SignInLimitService,
   ) {}
 
   onApplicationBootstrap() {
@@ -55,6 +59,7 @@ export class JobsService implements OnApplicationBootstrap {
       ['handoffs', () => this.handOff()],
       ['synced', () => this.syncNdrs()],
       ['contacted', () => this.outreach()],
+      ['erased', () => this.retention.eraseOld()],
     ];
     const report: TickReport = {};
     try {
@@ -66,6 +71,7 @@ export class JobsService implements OnApplicationBootstrap {
           log('job.step_failed', { step: name, reason: messageOf(error) });
         }
       }
+      await this.signIns.cleanUp();
       await this.db.setKv('last_tick', { at: new Date().toISOString(), report });
     } finally {
       await this.db.setKv('tick', 0);

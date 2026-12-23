@@ -6,11 +6,12 @@ import { ConversationStore } from './conversation.store.js';
 import { ConversationsService } from './conversations.service.js';
 import { DeskService } from './desk.service.js';
 import { FollowUpService } from './follow-up.service.js';
+import { RetentionService } from './retention.service.js';
 import { ShipmentsService } from './shipments.service.js';
 
 @Module({
   imports: [TmsModule, LlmModule],
-  providers: [ConversationStore, ShipmentsService, AgentIoService, ConversationsService, DeskService, FollowUpService],
-  exports: [TmsModule, ShipmentsService, ConversationsService, DeskService, FollowUpService],
+  providers: [ConversationStore, ShipmentsService, AgentIoService, ConversationsService, DeskService, FollowUpService, RetentionService],
+  exports: [TmsModule, ShipmentsService, ConversationsService, DeskService, FollowUpService, RetentionService],
 })
 export class ConversationsModule {}

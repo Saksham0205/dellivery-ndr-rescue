@@ -28,6 +28,8 @@ export const config = {
   cronSecret: text('CRON_SECRET'),
   webhookToken: text('WEBHOOK_TOKEN'),
 
+  retentionDays: num('RETENTION_DAYS', 90), // after this long without activity, personal data is deleted; 0 = never
+
   autoOutreach: flag('AUTO_OUTREACH'),
   outreachPerTick: num('OUTREACH_PER_TICK', 14), // one TMS call each, inside the background limit
   outreachMaxAgeHours: num('OUTREACH_MAX_AGE_HOURS', 12), // covers failures overnight; the desk is already on older ones
