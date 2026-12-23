@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "nest build",
-    "dev": "nest start --watch --exec \"node --env-file-if-exists=.env\"",
+    "dev": "nest start --watch --env-file .env",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "test:build": "tsc -p tsconfig.test.json",

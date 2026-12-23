@@ -6,19 +6,35 @@ When a delivery fails, this app chats with the customer in English, Hindi, Hingl
 - **Design and trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Walkthrough notes:** [docs/walkthrough.md](docs/walkthrough.md)
 
+| Folder | What it is |
+|---|---|
+| `backend/` | NestJS API in TypeScript: the agent, TMS client, background jobs and test hooks |
+| `frontend/` | Next.js site in TypeScript: sign-in, ops console and customer chat |
+
 ## Run it locally
 
-Needs Node 22 or newer. No database to install: with `DATABASE_URL` empty it uses an embedded Postgres.
+Needs Node 22 or newer. No database to install: with `DATABASE_URL` empty it uses an embedded Postgres. Use two terminals.
 
 ```bash
+# Terminal 1: the API on http://localhost:4000
+cd backend
 npm install
 npm run sandbox-key     # creates a TMS sandbox key and writes a complete .env
-npm run dev             # http://localhost:3000
+npm run dev
 ```
 
-Sign in as `ops` with the `CONSOLE_PASSWORD` from `.env`. To fill in settings by hand instead, copy `.env.example` to `.env`; every setting is explained there.
+```bash
+# Terminal 2: the site on http://localhost:3000
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 and sign in as `ops` with the `CONSOLE_PASSWORD` from `backend/.env`. To fill in settings by hand instead, copy `backend/.env.example` to `backend/.env`; every setting is explained there.
 
 In the console, press **New test NDR**, then **Open customer chat** and reply as the customer.
+
+Run these in `backend/`:
 
 | Command | What it does |
 |---|---|
@@ -38,7 +54,7 @@ In the console, press **New test NDR**, then **Open customer chat** and reply as
 
 ## Automated test hooks
 
-Enabled with `EVAL_HOOKS=1`.
+Enabled with `EVAL_HOOKS=1`. They work on the site's address, which passes them to the API, and on the API's own address.
 
 ```
 POST /api/eval/conversations                {"awb","tms_api_key"} -> {"conversation_id","messages":[{"text"}]}
@@ -58,7 +74,7 @@ The second call answers after the TMS write-back has finished. If the TMS stays 
 | M5 Ops console with filters, takeover and metrics | Done |
 | M6 PII masking, no promises, STOP | Done |
 | G1 Eval harness and cost per rescue | Done |
-| G2 Per-brand tone, actions and languages | Done, in `src/brands.js`. No editing screen |
+| G2 Per-brand tone, actions and languages | Done, in `backend/src/agent/brands.ts`. No editing screen |
 | Bonus: pincode serviceability check | Done |
 | Bonus: Hindi and Tamil script replies | Done. Not yet checked by a native Tamil speaker |
 | Bonus: voice call for customers who do not reply | Not built. They go to the desk after one reminder |
@@ -80,7 +96,8 @@ Built with Claude Code (Claude Opus 5.6), which the rules allow.
 |---|---|
 | Discovery | Read the brief and dataset, computed the numbers, drafted the document |
 | TMS behaviour | Probed the sandbox. Found that a reused idempotency key returns the old answer with a 200, even when the body is different |
-| Code | Wrote the server, agent, console and tests |
+| Code | Wrote the server, agent, console and tests. The first version was Express and plain JavaScript |
+| Move to NestJS and Next.js | Converted it at my request, in TypeScript, and checked it with the same tests, samples and live sandbox chats |
 | Replies | Drafted all English, Hindi, Hinglish and Tamil templates |
 | Console design | Restyled the console and chat with a clean, Attio-inspired look, directed by me |
 | Testing | Wrote the fault-injecting TMS and hard conversations, and fixed the bugs they exposed |

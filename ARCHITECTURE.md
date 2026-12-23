@@ -1,15 +1,18 @@
 # Architecture
 
-One Node service and one Postgres database. No queue, no framework on the front end, and the language model is optional.
+A NestJS API, a Next.js site and one Postgres database. There is no separate queue, and the language model is optional.
+
+The browser only talks to the Next.js site, which passes `/api` calls to NestJS. That keeps the session cookie on one address.
 
 ```mermaid
 flowchart LR
-  C[Customer chat] --> API
-  D[Ops console] --> API
+  C[Customer chat] --> N[Next.js site]
+  D[Ops console] --> N
+  N --> API
   G[Automated tests] --> API
   T((Timer or cron)) --> J[Jobs]
   W[TMS webhook] --> API
-  API[Express API] --> CV[Conversations: one message at a time]
+  API[NestJS API] --> CV[Conversations: one message at a time]
   J --> CV
   CV --> A[Agent: rules and fixed replies]
   A -. masked text, only if rules fail .-> M[Claude, optional]
@@ -58,16 +61,30 @@ flowchart LR
 
 ## Code map
 
-| File | Job |
+`backend/src/`, one NestJS module per folder:
+
+| Folder | Job |
 |---|---|
-| `src/app.js` | HTTP routes |
-| `src/conversations.js` | Start, receive, take over, remind, lock |
-| `src/agent.js` | Decides the next step |
-| `src/nlu/` | Reads text: rules, dates, addresses, language, masking, optional model |
-| `src/i18n.js`, `src/brands.js` | Replies in four languages, settings per brand |
-| `src/writes.js`, `src/tms.js`, `src/rate-limit.js` | Safe writes, retries, 30 calls a minute |
-| `src/jobs.js` | Writes, reminders, handoffs, sync, first contact, in that order |
-| `src/ops.js` | Console lists and metrics |
+| `agent/` | Decides the next step. Plain functions with no database or HTTP, so they are easy to test |
+| `agent/language/` | Reads text: rules, dates, addresses, language, masking |
+| `agent/replies.ts`, `agent/brands.ts` | Replies in four languages, settings per brand |
+| `conversations/` | Start and receive, desk actions, follow-ups, the lock, opt-outs |
+| `tms/` | Safe writes, retries, 30 calls a minute |
+| `llm/` | The optional model |
+| `jobs/` | Writes, reminders, handoffs, sync, first contact, in that order, every minute |
+| `ops/`, `auth/` | Console lists, metrics and actions, behind the sign-in guard |
+| `hooks/` | Automated test hooks, TMS webhook, health check |
+| `chat/` | The customer's chat API |
+| `cli/` | Eval, smoke, demo and key scripts |
+
+`frontend/`:
+
+| Folder | Job |
+|---|---|
+| `app/` | The two pages, `/` and `/c/[token]`, and the styles |
+| `components/console/` | Sidebar, metrics, table, shipment record |
+| `components/sign-in/` | Sign-in form and the moving delivery story |
+| `lib/` | API calls, polling, labels, formatting |
 
 ## Trade-offs
 
@@ -75,9 +92,10 @@ flowchart LR
 - **An extra "yes" before each change.** It adds a message, and some customers will drop off there. In return, every booking can be traced to a customer's own confirmation.
 - **28 calls a minute, of which background work gets 18.** Sync is slower, so customers never wait behind it. The TMS returns 50 NDRs a page and we read four pages a run, so 2,000 NDRs take about ten minutes.
 - **Postgres for locks, limits and queue.** One thing to run. It would need a proper queue at far higher volume.
-- **Polling the console every four seconds** instead of web sockets. Simpler, and works on serverless hosts.
+- **Polling the console every four seconds** instead of web sockets. Simpler, and it works through any proxy.
 - **The webhook is a hint only.** It is unsigned, so we take the tracking number and read the record from the TMS.
 - **STOP covers the phone number**, across shipments. In automated tests it covers one shipment, because every sandbox NDR shares one number.
+- **Two apps instead of one.** Clear separation and familiar tools, but two things to deploy.
 
 ## Known limits
 
@@ -89,4 +107,6 @@ flowchart LR
 
 ## Deployment
 
-Any Node host works with `npm start`. On Vercel, `api/index.js` serves the same app and `vercel.json` routes to it. Vercel has no always-on timer, so something must call `POST /api/tick` every minute with `Authorization: Bearer $CRON_SECRET`; `DATABASE_URL` must point at a hosted Postgres.
+- **Backend:** any host that keeps a Node process running. Build with `npm run build`, start with `npm start`, and set `DATABASE_URL` to a hosted Postgres.
+- **Frontend:** Vercel or any Node host. Set `BACKEND_URL` to the backend's address before building.
+- **If the backend host sleeps when idle,** the one-minute timer stops with it. An outside scheduler can call `POST /api/tick` every minute with `Authorization: Bearer $CRON_SECRET`.

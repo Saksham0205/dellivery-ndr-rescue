@@ -7,7 +7,7 @@
 3. Back in the console: show the timeline, then **Check TMS now** to prove the change is in the TMS.
 4. Take over, book a slot as the desk, hand back.
 5. Send STOP. Show that the desk can no longer message.
-6. Run `npm test` and point at the test where the TMS loses its response.
+6. Run `npm test` in `backend/` and point at the test where the TMS loses its response.
 
 ## Role-play: "Your bot rescheduled my customer to the wrong day"
 

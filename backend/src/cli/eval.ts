@@ -1,7 +1,7 @@
 // G1: runs the 300 sample conversations through the real agent policy against an
 // in-memory TMS, and compares the resulting TMS state with the gold outcome.
-//   npm run eval            summary
-//   npm run eval -- --fails also prints every miss
+//   npm run eval             summary
+//   npm run eval -- --fails  also prints every miss
 import { openConversation, reply } from '../agent/agent.js';
 import { dateProblem } from '../agent/language/when.js';
 import type { AgentConversation, AgentIo, Ndr, WriteAction, WriteBody } from '../agent/types.js';
