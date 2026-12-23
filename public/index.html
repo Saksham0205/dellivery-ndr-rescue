@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR Rescue</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/console.css">
+<link rel="stylesheet" href="/login.css">
+</head>
+<body>
+<section id="login" class="login" hidden>
+  <form id="login-form">
+    <span class="mark" data-icon="parcel"></span>
+    <h1>Sign in to NDR Rescue</h1>
+    <p>Use your desk's shared login.</p>
+    <label>User name <input name="user" autocomplete="username" autocapitalize="none" required></label>
+    <label for="password">Password</label>
+    <span class="password"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="show-password" class="quiet" aria-label="Show password">Show</button></span>
+    <p class="error" role="alert"></p>
+    <button class="primary">Sign in</button>
+  </form>
+  <aside class="story" aria-label="How NDR Rescue works">
+    <svg class="streets" aria-hidden="true"><defs><pattern id="blocks" width="260" height="220" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)"><path d="M0 20h260M0 130h260M40 0v220M170 0v220M40 75h130M105 130v90M170 175h90" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="9"/></pattern></defs><rect width="100%" height="100%" fill="url(#blocks)"/></svg>
+    <h2>A missed delivery, put right in one chat</h2>
+    <div class="route" id="route" data-step="out" style="--at:9;--trip:0ms">
+      <svg viewBox="0 0 550 150" aria-hidden="true">
+        <path class="road" d="M44 112H150Q164 112 164 98V52Q164 38 178 38H318Q332 38 332 52V98Q332 112 346 112H506"/>
+        <path class="trail" pathLength="100" d="M44 112H150Q164 112 164 98V52Q164 38 178 38H318Q332 38 332 52V98Q332 112 346 112H506"/>
+        <rect x="14" y="90" width="44" height="44" rx="12" fill="#fff"/><path d="M25 121v-13l11-7 11 7v13M31 121v-8h10v8" fill="none" stroke="#1f57cc" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/>
+        <g class="home"><circle cx="520" cy="112" r="24"/><path d="m509 112 11-10 11 10M512 110v12h16v-12" fill="none" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/></g>
+        <g class="van"><rect x="-21" y="-15" width="42" height="27" rx="7" fill="#0f2f78" stroke="#fff" stroke-width="2.500"/><path d="M7-15v12h14" fill="none" stroke="#fff" stroke-width="2.500"/><circle cx="-10" cy="13" r="5" fill="#fff"/><circle cx="11" cy="13" r="5" fill="#fff"/></g>
+      </svg>
+      <p id="route-text">Out for delivery</p>
+    </div>
+    <div class="demo">
+      <div class="demo-top"><div id="demo-langs" role="group" aria-label="Demo language"></div><button type="button" id="demo-pause" class="quiet">Pause</button></div>
+      <div class="demo-log" id="demo-log"></div>
+    </div>
+    <dl class="known">
+      <div><dt>of cash-on-delivery parcels fail the first attempt</dt><dd>18%</dd></div>
+      <div><dt>of those customers are reached by phone today</dt><dd>35%</dd></div>
+      <div><dt>is what each return costs the brand</dt><dd>₹150–200</dd></div>
+    </dl>
+  </aside>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="mark" data-icon="parcel"></span><strong>NDR Rescue</strong></div>
+    <nav id="views" aria-label="Shipment views"></nav>
+    <div class="foot">
+      <p id="health"></p>
+      <button id="logout" class="quiet"><span data-icon="exit"></span>Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <button id="toggle-sidebar" class="quiet icon" type="button" aria-controls="sidebar"><span data-icon="sidebar"></span></button>
+      <h1 id="title"></h1><span id="total" class="total"></span>
+      <button id="new-ndr" class="primary"><span data-icon="plus"></span>New test NDR</button>
+    </header>
+    <section class="metrics" id="metrics" aria-label="Results"></section>
+    <form class="filters" id="filters">
+      <div class="search"><span data-icon="search"></span><input name="q" type="search" placeholder="Search name or tracking number" aria-label="Search shipments"></div>
+      <select name="reason" aria-label="Failure reason"><option value="">All reasons</option></select>
+      <select name="lang" aria-label="Language"><option value="">All languages</option><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
+      <select name="brand" aria-label="Brand"><option value="">All brands</option></select>
+      <button type="button" id="clear" class="quiet" hidden>Clear filters</button>
+    </form>
+    <div class="sheet">
+      <table>
+        <thead><tr><th>Customer</th><th>Status</th><th class="c-reason">Reason</th><th class="c-brand">Brand</th><th class="c-last">Last message</th><th class="c-value num">Order value</th><th class="c-time num">Updated</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="none" class="empty" hidden></p>
+    </div>
+    <footer class="pager"><span id="page"></span><button id="prev">Previous</button><button id="next">Next</button></footer>
+  </main>
+
+  <section class="record" id="detail" aria-label="Shipment" hidden></section>
+</div>
+
+<dialog id="ndr-dialog">
+  <form method="dialog" id="ndr-form">
+    <h2>New test NDR</h2>
+    <p>Creates a failed delivery in the TMS sandbox and starts its chat.</p>
+    <label>Failure reason <select name="reason_code"></select></label>
+    <label>Customer language <select name="language"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select></label>
+    <label>Customer name <input name="customer_name" value="Meera Iyer" maxlength="60" required></label>
+    <p class="error" role="alert"></p>
+    <div class="buttons"><button type="button" id="ndr-cancel">Cancel</button><button class="primary" type="submit">Create test NDR</button></div>
+  </form>
+</dialog>
+<script type="module" src="/console.js"></script>
+</body>
+</html>
