@@ -23,7 +23,8 @@ export interface TmsOptions {
   background?: boolean;
   deadlineMs?: number;
 }
-interface NdrPage { data: Ndr[]; next_page: number | null }
+interface NdrPage { data: Ndr[]; next_page: number | null; total?: number }
+export const NDRS_PER_PAGE = 50; // the most the TMS returns
 
 export class TmsClient {
   private readonly keyHash: string;
@@ -41,7 +42,7 @@ export class TmsClient {
     return page.data[0] ?? null;
   }
   ndrPage(page: number) {
-    return this.request<NdrPage>('GET', `/v1/ndr?status=open&page=${page}&per_page=50`);
+    return this.request<NdrPage>('GET', `/v1/ndr?status=open&page=${page}&per_page=${NDRS_PER_PAGE}`);
   }
   getShipment(awb: string) {
     return this.request<Shipment>('GET', `/v1/shipments/${encodeURIComponent(awb)}`);

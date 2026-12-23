@@ -5,7 +5,7 @@ const orDash = (value: number | null, show: (value: number) => string) => (value
 
 export function MetricStrip({ metrics: m }: { metrics: Metrics | null }) {
   const cells: [label: string, value: string, note: string][] = m ? [
-    ['Contacted', String(m.contacted), `of ${count(m.ndrs)} failed deliveries`],
+    ['Contacted', String(m.contacted), m.on_time_pct === null ? `of ${count(m.ndrs)} failed deliveries` : `${Math.floor(m.on_time_pct)}% of new ones in 30 min`],
     ['Replied', String(m.replied), m.contacted ? `${Math.round((100 * m.replied) / m.contacted)}% of contacted` : 'No chats yet'],
     ['Resolved', String(m.resolved), `${m.returned} confirmed as returns`],
     ['Rescued', orDash(m.rescued_pct, (n) => `${n.toFixed(0)}%`), `${m.rescued} re-attempts booked`],

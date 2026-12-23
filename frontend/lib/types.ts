@@ -20,7 +20,7 @@ export interface ShipmentList { rows: ShipmentRow[]; total: number; page: number
 
 export interface Metrics {
   ndrs: number; contacted: number; replied: number; resolved: number; rescued: number; returned: number; needs_human: number; opted_out: number;
-  rescued_pct: number | null; median_resolve_seconds: number | null; cost_per_rescue_inr: number | null;
+  on_time_pct: number | null; rescued_pct: number | null; median_resolve_seconds: number | null; cost_per_rescue_inr: number | null;
   last_tick: string | null; configured: boolean;
 }
 

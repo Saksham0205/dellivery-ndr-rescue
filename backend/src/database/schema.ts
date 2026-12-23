@@ -39,4 +39,14 @@ create table if not exists rate_limits (
 );
 create table if not exists opt_outs (id text primary key, at timestamptz not null default now());
 create table if not exists kv (key text primary key, value jsonb not null);
+-- Supabase also serves tables over a public web API. With no policies, that API sees nothing;
+-- this server owns the tables, so it is not affected.
+alter table tenants enable row level security;
+alter table ndrs enable row level security;
+alter table conversations enable row level security;
+alter table events enable row level security;
+alter table writes enable row level security;
+alter table rate_limits enable row level security;
+alter table opt_outs enable row level security;
+alter table kv enable row level security;
 `;

@@ -7,7 +7,8 @@ import { ConversationsService } from '../conversations/conversations.service.js'
 import { FollowUpService } from '../conversations/follow-up.service.js';
 import { ShipmentsService } from '../conversations/shipments.service.js';
 import { DatabaseService } from '../database/database.service.js';
-import { TmsError } from '../tms/tms.client.js';
+import type { Ndr } from '../agent/types.js';
+import { NDRS_PER_PAGE, TmsError } from '../tms/tms.client.js';
 import { TmsService } from '../tms/tms.service.js';
 
 const PAGES_PER_TICK = 4;
@@ -93,31 +94,48 @@ export class JobsService implements OnApplicationBootstrap {
     return this.each(rows, (r) => this.followUps.giveToDesk(r.id));
   }
 
-  /** Reads a few pages per run, so that 2,000 NDRs never use up the customers' share of the rate limit. */
+  /**
+   * The TMS adds new NDRs at the end of its list, so every run starts at the
+   * last page and walks back until nothing is new. One more page of the whole
+   * list is then re-read in turn, to catch changes and anything missed.
+   */
   private async syncNdrs() {
     if (!config.tmsApiKey) return 'no TMS_API_KEY';
     const tenant = await this.tms.registerTenant(config.tmsApiKey);
     const tms = await this.tms.clientFor(tenant, { background: true, deadlineMs: 20_000 });
-    let page = (await this.db.getKv<number>('sync_page')) || 1;
     let created = 0;
-    for (let i = 0; i < PAGES_PER_TICK; i++) {
-      const result = await tms.ndrPage(page);
-      for (const ndr of result.data) if (await this.shipments.save(tenant, ndr)) created++;
-      page = result.next_page || 1;
-      await this.db.setKv('sync_page', page);
-      if (page === 1) break;
+    const read = async (number: number) => {
+      const page = await tms.ndrPage(number);
+      let fresh = 0;
+      for (const ndr of page.data) if (await this.shipments.save(tenant, ndr)) fresh++;
+      created += fresh;
+      return { ...page, fresh };
+    };
+
+    const sweepPage = (await this.db.getKv<number>('sync_page')) || 1;
+    const sweep = await read(sweepPage);
+    await this.db.setKv('sync_page', sweep.next_page || 1);
+
+    let last = Math.ceil((sweep.total ?? 0) / NDRS_PER_PAGE);
+    for (let i = 1; i < PAGES_PER_TICK && last >= 1; i++, last--) {
+      if (last === sweepPage) continue;
+      const page = await read(last);
+      if (page.fresh < page.data.length) break; // reached NDRs we already had
     }
     return created;
   }
 
+  /** Opens chats: first those that can still make the 30-minute target, the most urgent leading. */
   private async outreach() {
     if (!config.autoOutreach || !config.tmsApiKey || !messagingHours()) return 0;
     const tenant = await this.tms.registerTenant(config.tmsApiKey);
-    const rows = await this.db.query<{ awb: string }>(
-      `select n.awb from ndrs n where n.tenant=$1 and n.status='open'
+    const rows = await this.db.query<{ data: Ndr }>(
+      `select n.data from ndrs n where n.tenant=$1 and n.status='open'
+         and n.attempted_at > now() - make_interval(hours => $3)
          and not exists (select 1 from conversations c where c.tenant=n.tenant and c.awb=n.awb)
-       order by n.attempted_at desc limit $2`, [tenant, config.outreachPerTick]);
-    return this.each(rows, (r) => this.conversations.start(tenant, r.awb, { source: 'pilot', background: true }));
+       order by n.attempted_at < now() - interval '30 minutes', n.attempted_at limit $2`,
+      [tenant, config.outreachPerTick, config.outreachMaxAgeHours]);
+    return this.each(rows, ({ data }) => this.conversations.start(tenant, data.awb, { source: 'pilot', background: true, known: data }));
   }
 
   /** One failing item never stops the others. Returns how many worked. */

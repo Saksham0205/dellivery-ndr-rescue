@@ -1,5 +1,5 @@
 # Render reads this file to create the backend: New > Blueprint > this repository.
-# The database is a free Neon project and the site is on Vercel. See ARCHITECTURE.md.
+# The database is Postgres on Supabase and the site is on Vercel. See ARCHITECTURE.md.
 services:
   - type: web
     name: dellivery-ndr-api
@@ -9,7 +9,6 @@ services:
     rootDir: backend
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
-    # No healthCheckPath: /healthz queries the database and would never let it sleep.
     envVars:
       # Render asks for these two when the Blueprint is created.
       - key: DATABASE_URL
@@ -29,7 +28,11 @@ services:
         value: "1"
       - key: KEEP_AWAKE
         value: "1"
-      - key: JOB_INTERVAL_SECONDS
-        value: "900"
+      # Message new failed deliveries automatically, within a minute or two, 9 am to 9 pm IST.
+      - key: AUTO_OUTREACH
+        value: "1"
+      # Supabase signs its certificate itself. The connection is still encrypted.
+      - key: DATABASE_SSL_VERIFY
+        value: "0"
       - key: NODE_VERSION
         value: 24.12.0

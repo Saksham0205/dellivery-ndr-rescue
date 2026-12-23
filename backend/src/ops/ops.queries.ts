@@ -79,7 +79,7 @@ export class OpsQueries {
 
   async metrics(view?: string) {
     const [scope, params]: [string, string[]] = view === 'eval' ? [`c.source = 'eval'`, []] : ['n.tenant = $1', [pilotTenant()]];
-    const [totals, byReason, tick] = await Promise.all([
+    const [totals, byReason, tick, speed] = await Promise.all([
       this.db.one(
         `select count(*)::int as ndrs,
            count(c.first_contact_at)::int as contacted,
@@ -97,6 +97,13 @@ export class OpsQueries {
         `select n.reason_code, count(c.first_contact_at)::int as contacted, count(*) filter (where ${RESCUED})::int as rescued
          ${ROWS} where ${scope} group by 1 order by 2 desc, 1`, params),
       this.db.getKv<{ at: string }>('last_tick'),
+      // Deliveries that failed since we went live. One still inside its 30 minutes is not counted yet.
+      this.db.one<{ due: number; on_time: number }>(
+        `select count(*)::int as due, count(*) filter (where c.first <= n.attempted_at + interval '30 minutes')::int as on_time
+         from ndrs n join tenants t on t.id = n.tenant
+         left join lateral (select min(first_contact_at) as first from conversations c where c.tenant = n.tenant and c.awb = n.awb) c on true
+         where n.tenant = $1 and n.attempted_at >= t.created_at
+           and (c.first is not null or n.attempted_at < now() - interval '30 minutes')`, [pilotTenant()]),
     ]);
     const m = totals!;
     const costInr = m.llm_usd * config.usdInr + m.messages_sent * config.messageInr;
@@ -105,6 +112,7 @@ export class OpsQueries {
       rescued_pct: m.contacted ? (100 * m.rescued) / m.contacted : null,
       cost_inr: costInr,
       cost_per_rescue_inr: m.rescued ? costInr / m.rescued : null,
+      on_time_pct: view !== 'eval' && speed?.due ? (100 * speed.on_time) / speed.due : null,
       by_reason: byReason,
       last_tick: tick?.at || null,
       model: config.llmEnabled ? config.llmModel : 'rules only',

@@ -59,7 +59,7 @@ export async function startFakeTms() {
     else if (kind === 'ndr') {
       const page = Number(url.searchParams.get('page'));
       const all = [...shipments.values()].map((s) => s.ndr);
-      body = { data: all.slice((page - 1) * 50, page * 50), page, next_page: page * 50 < all.length ? page + 1 : null };
+      body = { data: all.slice((page - 1) * 50, page * 50), page, total: all.length, next_page: page * 50 < all.length ? page + 1 : null };
     } else if (kind === 'pincodes') body = { valid: /^\d{6}$/.test(awb), serviceable: /^\d{6}$/.test(awb) && awb !== '999999' };
     else if (!shipments.has(awb)) [status, body] = [404, { error: { code: 'NOT_FOUND', message: 'No such shipment' } }];
     else if (!isWrite) body = { ...shipments.get(awb)!.ship, timeline: shipments.get(awb)!.timeline };

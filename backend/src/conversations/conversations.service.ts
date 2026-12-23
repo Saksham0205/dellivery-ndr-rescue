@@ -3,7 +3,7 @@ import { openConversation, reply } from '../agent/agent.js';
 import { allowedLanguage } from '../agent/brands.js';
 import { understand } from '../agent/language/rules.js';
 import { languages } from '../agent/replies.js';
-import type { AgentIo, Lang } from '../agent/types.js';
+import type { AgentIo, Lang, Ndr } from '../agent/types.js';
 import { newId } from '../common/secrets.js';
 import { DatabaseService } from '../database/database.service.js';
 import { TmsError } from '../tms/tms.client.js';
@@ -24,17 +24,18 @@ export class ConversationsService {
     private readonly agentIo: AgentIoService,
   ) {}
 
-  async start(tenant: string, awb: string, { source, background = false }: { source: ConversationSource; background?: boolean }): Promise<{ id: string; messages: OutgoingMessage[] }> {
+  /** `known` is an NDR the sync has just read; passing it saves a TMS call. */
+  async start(tenant: string, awb: string, { source, background = false, known }: { source: ConversationSource; background?: boolean; known?: Ndr }): Promise<{ id: string; messages: OutgoingMessage[] }> {
     const tms = await this.tms.clientFor(tenant, { background });
     const [ndr, shipment] = await Promise.all([
-      tms.getNdr(awb),
+      known ?? tms.getNdr(awb),
       tms.getShipment(awb).catch((error) => {
         if (error instanceof TmsError && error.status === 404) return null;
         throw error;
       }),
     ]);
     if (!ndr) throw new NotFoundException('No NDR for this shipment');
-    await this.shipments.save(tenant, ndr);
+    if (!known) await this.shipments.save(tenant, ndr);
 
     const id = newId('conv');
     const preferred = languages.find((lang) => lang === ndr.customer?.preferred_language) as Lang | undefined;

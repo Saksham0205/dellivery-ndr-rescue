@@ -141,7 +141,7 @@ test('polling pages through every NDR; webhook adds one; the reminder is sent on
   for (let i = 0; i < 120; i++) tms.add(`N${i}`);
   const first = (await tick()).body;
   assert.ok(first.synced >= 120, JSON.stringify(first));
-  assert.equal(first.contacted, 5);
+  assert.equal(first.contacted, 14);
   tms.add('W1');
   assert.equal((await call('POST', '/api/webhooks/tms?token=hook', { event: 'ndr.created', awb: 'W1' })).body.ok, true);
   assert.equal((await call('POST', '/api/webhooks/tms?token=bad', { awb: 'W1' })).status, 401);
@@ -158,6 +158,24 @@ test('polling pages through every NDR; webhook adds one; the reminder is sent on
   assert.equal((await tick()).body.handoffs, 1);
   assert.equal((await db.one('select status from conversations where id=$1', [id]))!.status, 'needs_human');
   assert.equal(await messages(), 2, 'one reminder only');
+});
+
+test('a new failure behind a long list is found and messaged in the next run; old ones are left to the desk', async () => {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  for (let i = 0; i < 400; i++) tms.add(`B${i}`, { attempted_at: hoursAgo(48) });
+  await db.query(`update conversations set status='closed'`);
+  while ((await tick()).body.contacted); // clear what earlier tests left waiting
+  tms.add('LATE', { attempted_at: hoursAgo(2) });
+  tms.add('FRESH');
+  tms.state.calls.length = 0;
+  assert.equal((await tick()).body.contacted, 2);
+  assert.equal(tms.state.calls.filter((c) => c.path.startsWith('/v1/shipments/')).length, 2, 'one call per first message');
+  const order = await db.query<{ awb: string }>(`select awb from conversations where awb in ('LATE','FRESH') order by first_contact_at`);
+  assert.deepEqual(order.map((r) => r.awb), ['FRESH', 'LATE'], 'those still inside 30 minutes go first');
+  assert.equal((await db.one(`select count(*)::int as n from conversations where awb like 'B%'`))!.n, 0);
+  await login();
+  const { on_time_pct: onTime } = (await call('GET', '/api/ops/metrics')).body;
+  assert.ok(onTime > 0 && onTime <= 100, String(onTime));
 });
 
 test('desk takeover silences the agent, the desk can book, and STOP still works', async () => {

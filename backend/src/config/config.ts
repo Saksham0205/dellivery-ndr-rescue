@@ -29,7 +29,8 @@ export const config = {
   webhookToken: text('WEBHOOK_TOKEN'),
 
   autoOutreach: flag('AUTO_OUTREACH'),
-  outreachPerTick: num('OUTREACH_PER_TICK', 5),
+  outreachPerTick: num('OUTREACH_PER_TICK', 14), // one TMS call each, inside the background limit
+  outreachMaxAgeHours: num('OUTREACH_MAX_AGE_HOURS', 12), // covers failures overnight; the desk is already on older ones
   outreachStartHour: num('OUTREACH_START_HOUR', 9),
   outreachEndHour: num('OUTREACH_END_HOUR', 21),
   reminderMinutes: num('REMINDER_MINUTES', 120),

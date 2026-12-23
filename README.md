@@ -38,7 +38,7 @@ Run these in `backend/`:
 
 | Command | What it does |
 |---|---|
-| `npm test` | 151 tests: hard conversations, safety, and end-to-end runs against a TMS that fails on purpose |
+| `npm test` | 152 tests: hard conversations, safety, and end-to-end runs against a TMS that fails on purpose |
 | `npm run test:pg` | The end-to-end tests again, through the `pg` driver used in production |
 | `npm run eval` | Scores the agent on the 300 sample conversations and prints ₹ per rescued shipment |
 | `npm run smoke -- <url>` | Plays the automated grader against a running app and the real TMS sandbox |
@@ -70,6 +70,7 @@ The second call answers after the TMS write-back has finished. If the TMS stays 
 | M1 Discovery document | Done |
 | M2 TMS client: retries, rate limit, pagination, idempotent writes | Done |
 | M3 Conversation agent, 5 reasons, 4 languages, one reminder | Done |
+| First message within 30 minutes of a failed delivery, 9 am to 9 pm | Done. Needs `AUTO_OUTREACH=1` |
 | M4 Write-back and per-shipment timeline | Done |
 | M5 Ops console with filters, takeover and metrics | Done |
 | M6 PII masking, no promises, STOP | Done |

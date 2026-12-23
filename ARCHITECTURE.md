@@ -46,6 +46,13 @@ flowchart LR
 | TMS down for a long time | The customer is told it is saved but not final. A job retries with the same key |
 | STOP while the TMS is down | Blocked in our database first, then sent |
 
+## Reaching customers within 30 minutes
+
+- **Finding them.** The TMS adds new NDRs to the end of its list, so each run reads the last page first. Reading from the front would take 40 pages to reach a new one. One more page is re-read in turn, to catch changes and anything missed.
+- **Messaging them.** Each first message costs one TMS call, so a run can send 14, or about 400 in 30 minutes. Those still inside their 30 minutes go first, the most urgent leading.
+- **Measuring it.** The console shows the share of new failures reached in time.
+- **Limits.** Messages go out from 9 am to 9 pm, so a failure late at night is contacted the next morning. Failures more than 12 hours old when first seen are left to the desk, who can start those chats by hand. Above about 400 failures in half an hour, the TMS limit of 30 calls a minute would need raising.
+
 ## Data model
 
 | Table | Holds |
@@ -90,7 +97,7 @@ flowchart LR
 
 - **Rules before a model.** A wrong booking costs a delivery attempt, so behaviour must be predictable and testable. Rules cost nothing and answer at once. The price is that unusual phrasing gets a clarifying question or goes to the desk, and each new language needs work.
 - **An extra "yes" before each change.** It adds a message, and some customers will drop off there. In return, every booking can be traced to a customer's own confirmation.
-- **28 calls a minute, of which background work gets 18.** Sync is slower, so customers never wait behind it. The TMS returns 50 NDRs a page and we read four pages a run, so 2,000 NDRs take about ten minutes with a run every minute.
+- **28 calls a minute, of which background work gets 18.** Customers never wait behind it. See the next section for what that allows.
 - **Postgres for locks, limits and queue.** One thing to run. It would need a proper queue at far higher volume.
 - **Polling the console every four seconds** instead of web sockets. Simpler, and it works through any proxy.
 - **The webhook is a hint only.** It is unsigned, so we take the tracking number and read the record from the TMS.
@@ -111,14 +118,9 @@ flowchart LR
 |---|---|---|
 | Site | Vercel | Made for Next.js. Waits up to 120 seconds for the API; our slowest reply takes about 80 |
 | API | Render, free, Singapore | One long-running Node process. `render.yaml` holds the settings |
-| Postgres | Neon, free, Singapore | Does not expire. Render's free database is deleted after 30 days |
+| Postgres | Supabase, free, Singapore | No limit on hours, so jobs can run every minute. It pauses only after a week without use |
 
-The free plans need three adjustments, all set in `render.yaml`:
+- **Render's free plan sleeps after 15 quiet minutes.** The API calls its own `/ping` every 10 minutes (`KEEP_AWAKE=1`). As a backup, an outside cron can call `/ping`. On a paid plan, remove the setting.
+- **Supabase also serves tables over a public web API.** Row level security is on with no policies, so that API returns nothing. The server owns the tables and is not affected.
 
-- **Render sleeps after 15 quiet minutes.** The API calls its own `/ping` every 10 minutes (`KEEP_AWAKE=1`).
-- **Neon allows about 400 awake hours a month**, and a job every minute would use about 740. Jobs run every 15 minutes instead (`JOB_INTERVAL_SECONDS=900`), so the database sleeps in between. The price is that reminders, sync and delayed bookings can be up to 15 minutes later. Chats are not affected.
-- **`/ping` does not touch the database; `/healthz` does.** Uptime monitors should call `/ping`.
-
-On a paid plan, remove `KEEP_AWAKE` and `JOB_INTERVAL_SECONDS`.
-
-To deploy: create the Neon database, create a Render Blueprint from this repository, then deploy `frontend/` to Vercel with `BACKEND_URL` set to the Render address. The site reads that address when it is built.
+To deploy: create the Supabase project, create a Render Blueprint from this repository and give it the **session pooler** connection string, then deploy `frontend/` to Vercel with `BACKEND_URL` set to the Render address. The site reads that address when it is built.
