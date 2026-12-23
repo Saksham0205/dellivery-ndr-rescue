@@ -71,7 +71,7 @@ flowchart LR
 | `conversations/` | Start and receive, desk actions, follow-ups, the lock, opt-outs |
 | `tms/` | Safe writes, retries, 30 calls a minute |
 | `llm/` | The optional model |
-| `jobs/` | Writes, reminders, handoffs, sync, first contact, in that order, every minute |
+| `jobs/` | Writes, reminders, handoffs, sync, first contact, in that order, on a timer |
 | `ops/`, `auth/` | Console lists, metrics and actions, behind the sign-in guard |
 | `hooks/` | Automated test hooks, TMS webhook, health check |
 | `chat/` | The customer's chat API |
@@ -90,7 +90,7 @@ flowchart LR
 
 - **Rules before a model.** A wrong booking costs a delivery attempt, so behaviour must be predictable and testable. Rules cost nothing and answer at once. The price is that unusual phrasing gets a clarifying question or goes to the desk, and each new language needs work.
 - **An extra "yes" before each change.** It adds a message, and some customers will drop off there. In return, every booking can be traced to a customer's own confirmation.
-- **28 calls a minute, of which background work gets 18.** Sync is slower, so customers never wait behind it. The TMS returns 50 NDRs a page and we read four pages a run, so 2,000 NDRs take about ten minutes.
+- **28 calls a minute, of which background work gets 18.** Sync is slower, so customers never wait behind it. The TMS returns 50 NDRs a page and we read four pages a run, so 2,000 NDRs take about ten minutes with a run every minute.
 - **Postgres for locks, limits and queue.** One thing to run. It would need a proper queue at far higher volume.
 - **Polling the console every four seconds** instead of web sockets. Simpler, and it works through any proxy.
 - **The webhook is a hint only.** It is unsigned, so we take the tracking number and read the record from the TMS.
@@ -107,6 +107,18 @@ flowchart LR
 
 ## Deployment
 
-- **Backend:** any host that keeps a Node process running. Build with `npm run build`, start with `npm start`, and set `DATABASE_URL` to a hosted Postgres.
-- **Frontend:** Vercel or any Node host. Set `BACKEND_URL` to the backend's address before building.
-- **If the backend host sleeps when idle,** the one-minute timer stops with it. An outside scheduler can call `POST /api/tick` every minute with `Authorization: Bearer $CRON_SECRET`.
+| Part | Host | Why |
+|---|---|---|
+| Site | Vercel | Made for Next.js. Waits up to 120 seconds for the API; our slowest reply takes about 80 |
+| API | Render, free, Singapore | One long-running Node process. `render.yaml` holds the settings |
+| Postgres | Neon, free, Singapore | Does not expire. Render's free database is deleted after 30 days |
+
+The free plans need three adjustments, all set in `render.yaml`:
+
+- **Render sleeps after 15 quiet minutes.** The API calls its own `/ping` every 10 minutes (`KEEP_AWAKE=1`).
+- **Neon allows about 400 awake hours a month**, and a job every minute would use about 740. Jobs run every 15 minutes instead (`JOB_INTERVAL_SECONDS=900`), so the database sleeps in between. The price is that reminders, sync and delayed bookings can be up to 15 minutes later. Chats are not affected.
+- **`/ping` does not touch the database; `/healthz` does.** Uptime monitors should call `/ping`.
+
+On a paid plan, remove `KEEP_AWAKE` and `JOB_INTERVAL_SECONDS`.
+
+To deploy: create the Neon database, create a Render Blueprint from this repository, then deploy `frontend/` to Vercel with `BACKEND_URL` set to the Render address. The site reads that address when it is built.

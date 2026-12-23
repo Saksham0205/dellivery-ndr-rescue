@@ -15,8 +15,8 @@ export type TickReport = Record<string, number | string>;
 
 /**
  * Background work: finish delayed TMS writes, remind once, hand silent customers
- * to the desk, pull new NDRs, open chats. Runs every minute on a timer, or from
- * a call to /api/tick; a lease in the database stops two runs overlapping.
+ * to the desk, pull new NDRs, open chats. Runs on a timer, every minute unless
+ * JOB_INTERVAL_SECONDS says otherwise, or from a call to /api/tick; a lease in the database stops two runs overlapping.
  */
 @Injectable()
 export class JobsService implements OnApplicationBootstrap {
@@ -29,11 +29,11 @@ export class JobsService implements OnApplicationBootstrap {
   ) {}
 
   onApplicationBootstrap() {
-    setTimeout(() => this.everyMinute(), 2000).unref();
+    setTimeout(() => this.onTimer(), 2000).unref();
   }
 
-  @Interval(60_000)
-  async everyMinute() {
+  @Interval(config.jobIntervalSeconds * 1000)
+  async onTimer() {
     if (!config.runJobs) return;
     await this.tick().catch((error) => log('job.failed', { reason: messageOf(error) }));
   }

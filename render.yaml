@@ -1,0 +1,35 @@
+# Render reads this file to create the backend: New > Blueprint > this repository.
+# The database is a free Neon project and the site is on Vercel. See ARCHITECTURE.md.
+services:
+  - type: web
+    name: dellivery-ndr-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    # No healthCheckPath: /healthz queries the database and would never let it sleep.
+    envVars:
+      # Render asks for these two when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      - key: TMS_API_KEY
+        sync: false
+      # Render makes these up. Read CONSOLE_PASSWORD in the Environment tab to sign in.
+      - key: APP_SECRET
+        generateValue: true
+      - key: CONSOLE_PASSWORD
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: WEBHOOK_TOKEN
+        generateValue: true
+      - key: EVAL_HOOKS
+        value: "1"
+      - key: KEEP_AWAKE
+        value: "1"
+      - key: JOB_INTERVAL_SECONDS
+        value: "900"
+      - key: NODE_VERSION
+        value: 24.12.0

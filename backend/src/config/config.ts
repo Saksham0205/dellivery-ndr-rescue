@@ -35,6 +35,8 @@ export const config = {
   reminderMinutes: num('REMINDER_MINUTES', 120),
   handoffMinutes: num('HANDOFF_MINUTES', 120),
   runJobs: flag('RUN_JOBS', true),
+  jobIntervalSeconds: num('JOB_INTERVAL_SECONDS', 60),
+  keepAwakeUrl: flag('KEEP_AWAKE') ? text('RENDER_EXTERNAL_URL') : '', // Render sets the address itself
 
   llmEnabled: flag('LLM_ENABLED', Boolean(text('ANTHROPIC_API_KEY'))),
   llmModel: text('LLM_MODEL', 'claude-opus-5-6'),

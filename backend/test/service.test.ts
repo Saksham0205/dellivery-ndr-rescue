@@ -133,6 +133,7 @@ test('bad input gets clear errors', async () => {
   assert.equal((await call('POST', '/api/eval/conversations/none/messages', { text: 'hi' })).status, 404);
   assert.equal((await call('GET', '/api/ops/metrics', undefined, { cookie: '' })).status, 401);
   assert.equal((await call('POST', '/api/tick')).status, 401);
+  assert.deepEqual((await call('GET', '/ping')).body, { ok: true });
   assert.equal((await call('POST', '/api/login', { user: 'ops', password: 'no' })).status, 401);
 });
 

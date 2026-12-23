@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { log, messageOf } from '../common/log.js';
 import { config } from '../config/config.js';
 import { SCHEMA } from './schema.js';
 
@@ -65,6 +66,8 @@ export class DatabaseService implements OnModuleDestroy {
         max: config.databasePool,
         ssl: local ? false : { rejectUnauthorized: config.databaseSslVerify },
       });
+      // Hosted databases drop idle connections. The pool replaces them; without this listener Node would exit.
+      pool.on('error', (error) => log('database.connection_lost', { reason: messageOf(error) }));
       await pool.query(SCHEMA);
       return { run: async (sql, params) => (await pool.query(sql, params)).rows, close: () => pool.end() };
     }
